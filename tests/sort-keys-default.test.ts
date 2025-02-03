@@ -124,6 +124,21 @@ ruleTester.run('sort-keys', rule, {
       `,
       filename: getFilename('main.ts'),
     },
+    {
+      code: `
+      // @sort-keys
+      const object = {
+        /**
+         * First property
+         */
+        a: 1,
+        /**
+         * Second property
+         */
+        b: 2
+      }`,
+      filename: getFilename('main.ts'),
+    },
   ],
   invalid: [
     {
@@ -314,6 +329,34 @@ ruleTester.run('sort-keys', rule, {
       // @sort-keys
       const object = { [AKeys.A]: string, [AKeys.B]: string, [BKeys.A]: string, [BKeys.B]: string, }
       `,
+      filename: getFilename('main.ts'),
+    },
+    {
+      code: `
+      // @sort-keys
+      const object = {
+        /**
+         * Second property
+         */
+        b: 2,
+        /**
+         * First property
+         */
+        a: 1
+      }`,
+      errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.ObjectExpression }],
+      output: `
+      // @sort-keys
+      const object = {
+        /**
+         * First property
+         */
+        a: 1,
+        /**
+         * Second property
+         */
+        b: 2
+      }`,
       filename: getFilename('main.ts'),
     },
   ],

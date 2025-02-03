@@ -4,7 +4,7 @@ import { AST_NODE_TYPES, ESLintUtils } from '@typescript-eslint/utils'
 
 const { RuleTester } = ESLintUtils
 
-import rule from '../src/rules/sort-keys'
+import rule, { HAS_UNSORTED_KEYS_MESSAGE_ID } from '../src/rules/sort-keys'
 
 const getFilename = (filePath: string): string => path.resolve('./tests', filePath)
 
@@ -80,6 +80,27 @@ ruleTester.run('sort-keys', rule, {
       `,
       filename: getFilename('main.ts'),
     },
+    {
+      code: `
+          // @sort-keys:deep:reversed
+          const object = {
+            /**
+             * Outer second
+             */
+            b: 3,
+            a: {
+              /**
+               * Inner second
+               */
+              y: 2,
+              /**
+               * Inner first
+               */
+              x: 1
+            }
+          }`,
+      filename: getFilename('main.ts'),
+    },
   ],
   invalid: [
     {
@@ -90,7 +111,7 @@ ruleTester.run('sort-keys', rule, {
         B: string
       }
       `,
-      errors: [{ messageId: 'hasUnsortedKeys', type: AST_NODE_TYPES.TSInterfaceBody }],
+      errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.TSInterfaceBody }],
       output: `
       // @sort-keys:deep:reversed
       interface DeepMockInterface {
@@ -107,7 +128,7 @@ ruleTester.run('sort-keys', rule, {
         A: { a: string, b: string, }
       }
       `,
-      errors: [{ messageId: 'hasUnsortedKeys', type: AST_NODE_TYPES.TSTypeLiteral }],
+      errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.TSTypeLiteral }],
       output: `
       // @sort-keys:deep:reversed
       interface DeepMockInterface {
@@ -123,7 +144,7 @@ ruleTester.run('sort-keys', rule, {
         A: { a: string, b: string, }
       }
       `,
-      errors: [{ messageId: 'hasUnsortedKeys', type: AST_NODE_TYPES.TSTypeLiteral }],
+      errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.TSTypeLiteral }],
       output: `
       // @sort-keys:deep(2):reversed
       interface DeepMockInterface {
@@ -144,7 +165,7 @@ ruleTester.run('sort-keys', rule, {
         }
       }
       `,
-      errors: [{ messageId: 'hasUnsortedKeys', type: AST_NODE_TYPES.TSTypeLiteral }],
+      errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.TSTypeLiteral }],
       output: `
       // @sort-keys:deep:reversed
       interface DeepMockInterface {
@@ -156,6 +177,46 @@ ruleTester.run('sort-keys', rule, {
         }
       }
       `,
+      filename: getFilename('main.ts'),
+    },
+    {
+      code: `
+      // @sort-keys:deep:reversed
+      const object = {
+        /**
+         * Outer first
+         */
+        a: 3,
+        b: {
+          /**
+           * Inner first
+           */
+          x: 1,
+          /**
+           * Inner second
+           */
+          y: 2
+        }
+      }`,
+      errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.ObjectExpression }],
+      output: `
+      // @sort-keys:deep:reversed
+      const object = {
+        b: {
+          /**
+           * Inner second
+           */
+          y: 2,
+          /**
+           * Inner first
+           */
+          x: 1
+        },
+        /**
+         * Outer first
+         */
+        a: 3
+      }`,
       filename: getFilename('main.ts'),
     },
   ],
