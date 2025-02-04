@@ -279,6 +279,10 @@ ruleTester.run('sort-keys', rule, {
       code: `
       // @sort-keys:deep
       const object = {
+        /**
+         * Outer first
+         */
+        a: 3,
         b: {
           /**
            * Inner second
@@ -288,6 +292,42 @@ ruleTester.run('sort-keys', rule, {
            * Inner first
            */
           x: 1
+        }
+      }`,
+      errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.ObjectExpression }],
+      output: `
+      // @sort-keys:deep
+      const object = {
+        /**
+         * Outer first
+         */
+        a: 3,
+        b: {
+          /**
+           * Inner first
+           */
+          x: 1,
+          /**
+           * Inner second
+           */
+          y: 2
+        }
+      }`,
+      filename: getFilename('main.ts'),
+    },
+    {
+      code: `
+      // @sort-keys:deep
+      const object = {
+        b: {
+          /**
+           * Inner first
+           */
+          x: 1,
+          /**
+           * Inner second
+           */
+          y: 2
         },
         /**
          * Outer first

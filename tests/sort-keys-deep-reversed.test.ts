@@ -183,10 +183,6 @@ ruleTester.run('sort-keys', rule, {
       code: `
       // @sort-keys:deep:reversed
       const object = {
-        /**
-         * Outer first
-         */
-        a: 3,
         b: {
           /**
            * Inner first
@@ -196,6 +192,50 @@ ruleTester.run('sort-keys', rule, {
            * Inner second
            */
           y: 2
+        },
+        /**
+         * Outer first
+         */
+        a: 3
+      }`,
+      errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.ObjectExpression }],
+      output: `
+      // @sort-keys:deep:reversed
+      const object = {
+        b: {
+          /**
+           * Inner second
+           */
+          y: 2,
+          /**
+           * Inner first
+           */
+          x: 1
+        },
+        /**
+         * Outer first
+         */
+        a: 3
+      }`,
+      filename: getFilename('main.ts'),
+    },
+    {
+      code: `
+      // @sort-keys:deep:reversed
+      const object = {
+        /**
+         * Outer first
+         */
+        a: 3,
+        b: {
+          /**
+           * Inner second
+           */
+          y: 2,
+          /**
+           * Inner first
+           */
+          x: 1
         }
       }`,
       errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.ObjectExpression }],
