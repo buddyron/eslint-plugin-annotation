@@ -4,7 +4,7 @@ import { AST_NODE_TYPES, ESLintUtils } from '@typescript-eslint/utils'
 
 const { RuleTester } = ESLintUtils
 
-import rule from '../src/rules/sort-keys'
+import rule, { HAS_UNSORTED_KEYS_MESSAGE_ID } from '../src/rules/sort-keys'
 
 const getFilename = (filePath: string): string => path.resolve('./tests', filePath)
 
@@ -100,6 +100,27 @@ ruleTester.run('sort-keys', rule, {
       `,
       filename: getFilename('main.ts'),
     },
+    {
+      code: `
+      // @sort-keys:deep
+      const object = {
+        a: {
+          /**
+           * Inner first
+           */
+          x: 1,
+          /**
+           * Inner second
+           */
+          y: 2
+        },
+        /**
+         * Outer second
+         */
+        b: 3
+      }`,
+      filename: getFilename('main.ts'),
+    },
   ],
   invalid: [
     {
@@ -110,7 +131,7 @@ ruleTester.run('sort-keys', rule, {
         A: string,
       }
       `,
-      errors: [{ messageId: 'hasUnsortedKeys', type: AST_NODE_TYPES.ObjectExpression }],
+      errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.ObjectExpression }],
       output: `
       // @sort-keys:deep
       const object = {
@@ -127,7 +148,7 @@ ruleTester.run('sort-keys', rule, {
         A: { b: string, a: string, },
       }
       `,
-      errors: [{ messageId: 'hasUnsortedKeys', type: AST_NODE_TYPES.ObjectExpression }],
+      errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.ObjectExpression }],
       output: `
       // @sort-keys:deep
       const object = {
@@ -143,7 +164,7 @@ ruleTester.run('sort-keys', rule, {
         A: { b: string, a: string, },
       }
       `,
-      errors: [{ messageId: 'hasUnsortedKeys', type: AST_NODE_TYPES.ObjectExpression }],
+      errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.ObjectExpression }],
       output: `
       // @sort-keys:deep(2)
       const object = {
@@ -164,7 +185,7 @@ ruleTester.run('sort-keys', rule, {
         },
       }
       `,
-      errors: [{ messageId: 'hasUnsortedKeys', type: AST_NODE_TYPES.ObjectExpression }],
+      errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.ObjectExpression }],
       output: `
       // @sort-keys:deep
       const object = {
@@ -186,7 +207,7 @@ ruleTester.run('sort-keys', rule, {
         A: string
       }
       `,
-      errors: [{ messageId: 'hasUnsortedKeys', type: AST_NODE_TYPES.TSInterfaceBody }],
+      errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.TSInterfaceBody }],
       output: `
       // @sort-keys:deep
       interface DeepMockInterface {
@@ -203,7 +224,7 @@ ruleTester.run('sort-keys', rule, {
         A: { b: string, a: string, }
       }
       `,
-      errors: [{ messageId: 'hasUnsortedKeys', type: AST_NODE_TYPES.TSTypeLiteral }],
+      errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.TSTypeLiteral }],
       output: `
       // @sort-keys:deep
       interface DeepMockInterface {
@@ -219,7 +240,7 @@ ruleTester.run('sort-keys', rule, {
         A: { b: string, a: string, }
       }
       `,
-      errors: [{ messageId: 'hasUnsortedKeys', type: AST_NODE_TYPES.TSTypeLiteral }],
+      errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.TSTypeLiteral }],
       output: `
       // @sort-keys:deep(2)
       interface DeepMockInterface {
@@ -240,7 +261,7 @@ ruleTester.run('sort-keys', rule, {
         }
       }
       `,
-      errors: [{ messageId: 'hasUnsortedKeys', type: AST_NODE_TYPES.TSTypeLiteral }],
+      errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.TSTypeLiteral }],
       output: `
       // @sort-keys:deep
       interface DeepMockInterface {
@@ -252,6 +273,86 @@ ruleTester.run('sort-keys', rule, {
         }
       }
       `,
+      filename: getFilename('main.ts'),
+    },
+    {
+      code: `
+      // @sort-keys:deep
+      const object = {
+        /**
+         * Outer first
+         */
+        a: 3,
+        b: {
+          /**
+           * Inner second
+           */
+          y: 2,
+          /**
+           * Inner first
+           */
+          x: 1
+        }
+      }`,
+      errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.ObjectExpression }],
+      output: `
+      // @sort-keys:deep
+      const object = {
+        /**
+         * Outer first
+         */
+        a: 3,
+        b: {
+          /**
+           * Inner first
+           */
+          x: 1,
+          /**
+           * Inner second
+           */
+          y: 2
+        }
+      }`,
+      filename: getFilename('main.ts'),
+    },
+    {
+      code: `
+      // @sort-keys:deep
+      const object = {
+        b: {
+          /**
+           * Inner first
+           */
+          x: 1,
+          /**
+           * Inner second
+           */
+          y: 2
+        },
+        /**
+         * Outer first
+         */
+        a: 3
+      }`,
+      errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.ObjectExpression }],
+      output: `
+      // @sort-keys:deep
+      const object = {
+        /**
+         * Outer first
+         */
+        a: 3,
+        b: {
+          /**
+           * Inner first
+           */
+          x: 1,
+          /**
+           * Inner second
+           */
+          y: 2
+        }
+      }`,
       filename: getFilename('main.ts'),
     },
   ],

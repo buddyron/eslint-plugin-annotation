@@ -69,12 +69,12 @@ const checkAndReport = <N extends TSESTree.Node, P extends TSESTree.Node>(
   )
 
   if (needSort) {
-    const diffRanges = ArrayUtils.zip2(properties, sortedProperties).map(([from, to]) => ({
-      from: from.range,
-      to: to.range,
+    const diffs = ArrayUtils.zip2(properties, sortedProperties).map(([from, to]) => ({
+      from: from,
+      to: to,
     }))
 
-    const fixedText = FixUtils.getFixedText(sourceCode, node.range, diffRanges)
+    const fixedText = FixUtils.getFixedText(sourceCode, node, diffs)
 
     report({
       node,

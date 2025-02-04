@@ -50,12 +50,12 @@ export default createRule<Options, MessageIds>({
         )
 
         if (needSort) {
-          const diffRanges = ArrayUtils.zip2(node.elements, sortedElements).map(([from, to]) => ({
-            from: from!.range,
-            to: to!.range,
+          const diffs = ArrayUtils.zip2(node.elements, sortedElements).map(([from, to]) => ({
+            from: from!,
+            to: to!,
           }))
 
-          const fixedText = FixUtils.getFixedText(sourceCode, node.range, diffRanges)
+          const fixedText = FixUtils.getFixedText(sourceCode, node, diffs)
 
           context.report({
             node,

@@ -66,6 +66,21 @@ ruleTester.run('sort', rule, {
       `,
       filename: getFilename('main.ts'),
     },
+    {
+      code: `
+      // @sort
+      const array = [
+        /**
+         * First element
+         */
+        'a',
+        /**
+         * Second element
+         */
+        'b'
+      ]`,
+      filename: getFilename('main.ts'),
+    },
   ],
   invalid: [
     {
@@ -138,6 +153,34 @@ ruleTester.run('sort', rule, {
       */
       const reversedSimpleArray = [2, 1]
       `,
+      filename: getFilename('main.ts'),
+    },
+    {
+      code: `
+      // @sort
+      const array = [
+        /**
+         * Second element
+         */
+        'b',
+        /**
+         * First element
+         */
+        'a'
+      ]`,
+      errors: [{ messageId: HAS_UNSORTED_KEYS_MESSAGE_ID, type: AST_NODE_TYPES.ArrayExpression }],
+      output: `
+      // @sort
+      const array = [
+        /**
+         * First element
+         */
+        'a',
+        /**
+         * Second element
+         */
+        'b'
+      ]`,
       filename: getFilename('main.ts'),
     },
   ],
