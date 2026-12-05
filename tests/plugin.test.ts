@@ -33,6 +33,60 @@ const fixed = [
   '',
 ].join('\n')
 
+// Every kind of node the rules visit, without an annotation: each rule walks up to the Program node,
+// whose parent is null in a real ESLint run (RuleTester leaves it undefined).
+const unannotated = [
+  'declare const jest: { mock: (path: string) => void }',
+  'function f(options: { b: 1; a: 2 }, kind: "b" | "a"): void {}',
+  'f({ b: 1, a: 2 }, "b")',
+  'interface I { b: 1; a: 2 }',
+  'type T = { b: { d: 1; c: 2 } }',
+  'enum E { B, A }',
+  'class C { b() {} a() {} }',
+  'export default class { b() {} a() {} }',
+  'const list = [[2, 1], [1, 1]]',
+  '',
+].join('\n')
+
+const features = [
+  '// @sort(by=id):natural',
+  "const rows = [{ id: 'r10' }, { id: 'r2' }]",
+  '// @sort',
+  "type Status = 'b' | 'a'",
+  '// @sort-keys',
+  'class Account {',
+  '  balance = 0',
+  '  b() {}',
+  '  constructor() {}',
+  '  a() {}',
+  '}',
+  '// @unique',
+  'const tags = [',
+  "  'a', // first",
+  "  'a', // again",
+  ']',
+  '',
+].join('\n')
+
+const featuresFixed = [
+  '// @sort(by=id):natural',
+  "const rows = [{ id: 'r2' }, { id: 'r10' }]",
+  '// @sort',
+  "type Status = 'a' | 'b'",
+  '// @sort-keys',
+  'class Account {',
+  '  balance = 0',
+  '  a() {}',
+  '  constructor() {}',
+  '  b() {}',
+  '}',
+  '// @unique',
+  'const tags = [',
+  "  'a', // first",
+  ']',
+  '',
+].join('\n')
+
 const ruleIds = Object.keys(plugin.rules).map((name) => `annotation/${name}`)
 
 describe('plugin', () => {
@@ -50,20 +104,21 @@ describe('plugin', () => {
     expect(plugin.configs['recommended-legacy'].plugins).toEqual(['annotation'])
   })
 
-  it.each([
-    ['ESLint 10', Linter],
-    ['ESLint 9', LinterV9],
-  ])('%s: the recommended flat config fixes every annotation', (_, LinterClass) => {
-    const linter = new LinterClass({ configType: 'flat' })
-    const config = [{ files: ['**/*.ts'], languageOptions: { parser } }, plugin.configs.recommended]
+  type Lint = (text: string) => Promise<{ output: string; ruleIds: (string | null)[] }>
 
-    const { output, messages } = linter.verifyAndFix(code, config, 'main.ts')
+  const flat =
+    (LinterClass: typeof Linter): Lint =>
+    async (text) => {
+      const linter = new LinterClass({ configType: 'flat' })
+      const config = [
+        { files: ['**/*.ts'], languageOptions: { parser } },
+        plugin.configs.recommended,
+      ] as Linter.Config[]
+      const { output, messages } = linter.verifyAndFix(text, config, 'main.ts')
+      return { output, ruleIds: messages.map((message: Linter.LintMessage) => message.ruleId) }
+    }
 
-    expect(output).toBe(fixed)
-    expect(messages.map((message: Linter.LintMessage) => message.ruleId)).toEqual(['annotation/format-date'])
-  })
-
-  it('ESLint 8.57: the recommended-legacy config fixes every annotation', async () => {
+  const eslintrc: Lint = async (text) => {
     const eslint = new ESLintV8({
       cwd: __dirname,
       useEslintrc: false,
@@ -71,10 +126,28 @@ describe('plugin', () => {
       plugins: { annotation: plugin },
       overrideConfig: { ...plugin.configs['recommended-legacy'], parser: require.resolve('@typescript-eslint/parser') },
     })
+    const [result] = await eslint.lintText(text, { filePath: path.join(__dirname, 'main.ts') })
+    return {
+      output: result.output ?? text,
+      ruleIds: result.messages.map((message: Linter.LintMessage) => message.ruleId),
+    }
+  }
 
-    const [result] = await eslint.lintText(code, { filePath: path.join(__dirname, 'main.ts') })
+  describe.each([
+    ['ESLint 10, recommended', flat(Linter)],
+    ['ESLint 9, recommended', flat(LinterV9)],
+    ['ESLint 8.57, recommended-legacy', eslintrc],
+  ])('%s', (_, lint) => {
+    it('fixes every annotation', async () => {
+      expect(await lint(code)).toEqual({ output: fixed, ruleIds: ['annotation/format-date'] })
+    })
 
-    expect(result.output).toBe(fixed)
-    expect(result.messages.map((message: Linter.LintMessage) => message.ruleId)).toEqual(['annotation/format-date'])
+    it('fixes the options, unions, classes and duplicates', async () => {
+      expect(await lint(features)).toEqual({ output: featuresFixed, ruleIds: [] })
+    })
+
+    it('leaves code without annotations alone, and does not crash on it', async () => {
+      expect(await lint(unannotated)).toEqual({ output: unannotated, ruleIds: [] })
+    })
   })
 })

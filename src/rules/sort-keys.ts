@@ -19,9 +19,9 @@ const getParentNodeConfig = (
   deepCountingTypes: AST_NODE_TYPES[],
   sourceCode: Readonly<TSESLint.SourceCode>,
 ) => {
-  let currentNode: TSESTree.Node | undefined = node
   let deepLevel = 1
-  while ((currentNode = currentNode.parent) !== undefined) {
+  // ESLint gives the Program node a parent of null, not undefined, so the walk stops on either
+  for (let currentNode = node.parent; currentNode; currentNode = currentNode.parent) {
     if (deepCountingTypes.includes(currentNode.type)) {
       deepLevel += 1
     }
