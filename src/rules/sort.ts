@@ -1,4 +1,3 @@
-import { ArrayUtils } from '../utils/array'
 import { ComparerUtils } from '../utils/comparer'
 import { ConfigUtils } from '../utils/config'
 import { createRule } from '../utils/createRule'
@@ -11,12 +10,11 @@ export const HAS_UNSORTED_KEYS_MESSAGE_ID = 'hasUnsortedKeys'
 type MessageIds = typeof HAS_UNSORTED_KEYS_MESSAGE_ID
 
 export default createRule<Options, MessageIds>({
-  name: 'annotation',
+  name: 'sort',
   meta: {
     docs: {
       description: 'Sort array if annotated as @sort',
-      recommended: 'error',
-      suggestion: true,
+      recommended: true,
     },
     fixable: 'code',
     type: 'suggestion',
@@ -27,44 +25,17 @@ export default createRule<Options, MessageIds>({
   },
   defaultOptions: [],
   create(context) {
-    const sourceCode = context.getSourceCode()
+    const sourceCode = context.sourceCode
 
     return {
       ArrayExpression(node): void {
-        const commentExpectedEndLine = node.loc.start.line - 1
-
-        const config = ConfigUtils.getConfig(sourceCode, '@sort', commentExpectedEndLine)
-
+        const config = ConfigUtils.getConfig(sourceCode, '@sort', node.loc.start.line - 1)
         if (!config) {
           return
         }
 
-        const { isReversed } = config
-
-        const comparer = ComparerUtils.makeArrayValueComparer({ isReversed, sourceCode })
-
-        const sortedElements = [...node.elements].sort(comparer)
-
-        const needSort = ArrayUtils.zip2(node.elements, sortedElements).some(
-          ([element, sortedElement]) => element !== sortedElement,
-        )
-
-        if (needSort) {
-          const diffRanges = ArrayUtils.zip2(node.elements, sortedElements).map(([from, to]) => ({
-            from: from!.range,
-            to: to!.range,
-          }))
-
-          const fixedText = FixUtils.getFixedText(sourceCode, node.range, diffRanges)
-
-          context.report({
-            node,
-            messageId: HAS_UNSORTED_KEYS_MESSAGE_ID,
-            fix(fixer) {
-              return fixer.replaceTextRange(node.range, fixedText)
-            },
-          })
-        }
+        const comparer = ComparerUtils.makeArrayValueComparer({ isReversed: config.isReversed, sourceCode })
+        FixUtils.reportIfUnsorted(context, HAS_UNSORTED_KEYS_MESSAGE_ID, node, node.elements, comparer)
       },
     }
   },

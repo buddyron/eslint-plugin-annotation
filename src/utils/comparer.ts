@@ -1,17 +1,9 @@
-import {
-  Expression,
-  SpreadElement,
-  ObjectLiteralElement,
-  TypeElement,
-  PropertyComputedName,
-  PropertyNonComputedName,
-  TSPropertySignatureComputedName,
-  TSPropertySignatureNonComputedName,
-} from '@typescript-eslint/types/dist/generated/ast-spec'
-import { AST_NODE_TYPES, TSESTree } from '@typescript-eslint/utils'
-import { SourceCode } from '@typescript-eslint/utils/dist/ts-eslint'
+import { AST_NODE_TYPES, TSESLint, TSESTree } from '@typescript-eslint/utils'
 
-type Element = Expression | SpreadElement
+type Expression = TSESTree.Expression
+type SpreadElement = TSESTree.SpreadElement
+type ObjectLiteralElement = TSESTree.ObjectLiteralElement
+type TypeElement = TSESTree.TypeElement
 type LiteralType = string | number | bigint | boolean | RegExp | null
 
 const AST_NODE_TYPE_ORDERS = [AST_NODE_TYPES.Literal, AST_NODE_TYPES.Identifier, AST_NODE_TYPES.MemberExpression]
@@ -26,10 +18,10 @@ export const getLiteralTypeOrder = (
 
 const compareProperty = <
   T extends
-    | PropertyComputedName
-    | PropertyNonComputedName
-    | TSPropertySignatureComputedName
-    | TSPropertySignatureNonComputedName,
+    | TSESTree.PropertyComputedName
+    | TSESTree.PropertyNonComputedName
+    | TSESTree.TSPropertySignatureComputedName
+    | TSESTree.TSPropertySignatureNonComputedName,
 >(
   l: T,
   r: T,
@@ -108,7 +100,6 @@ const makeInterfacePropertyComparer = ({ isReversed }: { isReversed: boolean }) 
 }
 
 const compareLiterals = (l: LiteralType, r: LiteralType): number => {
-  const a = typeof l
   if (typeof l !== typeof r) {
     // Decide the order according to the type
     const lOrder = getLiteralTypeOrder(typeof l)
@@ -132,7 +123,13 @@ const compareLiterals = (l: LiteralType, r: LiteralType): number => {
   }
 }
 
-const makeArrayValueComparer = ({ isReversed, sourceCode }: { isReversed: boolean; sourceCode: SourceCode }) => {
+const makeArrayValueComparer = ({
+  isReversed,
+  sourceCode,
+}: {
+  isReversed: boolean
+  sourceCode: Readonly<TSESLint.SourceCode>
+}) => {
   const fullText = sourceCode.getText()
 
   const comparer = (l: SpreadElement | Expression | null, r: SpreadElement | Expression | null) => {

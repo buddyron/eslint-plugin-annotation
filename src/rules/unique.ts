@@ -1,5 +1,5 @@
-import { createRule } from '../utils/createRule'
 import { ConfigUtils } from '../utils/config'
+import { createRule } from '../utils/createRule'
 
 type Options = []
 
@@ -12,8 +12,7 @@ export default createRule<Options, MessageIds>({
   meta: {
     docs: {
       description: 'Ensure array values are unique if annotated with @unique',
-      recommended: 'error',
-      suggestion: false,
+      recommended: true,
     },
     fixable: 'code',
     type: 'problem',
@@ -24,13 +23,11 @@ export default createRule<Options, MessageIds>({
   },
   defaultOptions: [],
   create(context) {
-    const sourceCode = context.getSourceCode()
+    const sourceCode = context.sourceCode
 
     return {
       ArrayExpression(node) {
-        const commentExpectedEndLine = node.loc.start.line - 1
-        const config = ConfigUtils.getConfig(sourceCode, '@unique', commentExpectedEndLine)
-
+        const config = ConfigUtils.getConfig(sourceCode, '@unique', node.loc.start.line - 1)
         if (!config) {
           return
         }

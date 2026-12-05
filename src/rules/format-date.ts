@@ -20,8 +20,7 @@ export default createRule<Options, MessageIds>({
   meta: {
     docs: {
       description: 'Ensure dates in strings match the specified @format-date annotation',
-      recommended: 'error',
-      suggestion: false,
+      recommended: true,
     },
     type: 'suggestion',
     schema: [],
@@ -31,7 +30,7 @@ export default createRule<Options, MessageIds>({
   },
   defaultOptions: [],
   create(context) {
-    const sourceCode = context.getSourceCode()
+    const sourceCode = context.sourceCode
 
     const checkAndReport = (node: TSESTree.Literal, format: string) => {
       const value = node.value as string
@@ -50,8 +49,7 @@ export default createRule<Options, MessageIds>({
     return {
       Literal(node) {
         if (typeof node.value === 'string') {
-          const commentExpectedEndLine = node.loc.start.line - 1
-          const config = ConfigUtils.getConfig(sourceCode, '@format-date', commentExpectedEndLine)
+          const config = ConfigUtils.getConfig(sourceCode, '@format-date', node.loc.start.line - 1)
 
           if (config?.value) {
             const format = PRESERVED_FORMAT_MAP[config.value] || config.value

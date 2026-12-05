@@ -1,6 +1,9 @@
 import { ESLintUtils } from '@typescript-eslint/utils'
 
-// eslint-disable-next-line new-cap
-export const createRule = ESLintUtils.RuleCreator(
-  (name) => `https://github.com/ronparkdev/eslint-plugin-annotation/tree/main/documents/${name}.md`,
+export interface AnnotationRuleDocs {
+  recommended?: boolean
+}
+
+export const createRule = ESLintUtils.RuleCreator<AnnotationRuleDocs>(
+  (name) => `https://github.com/buddyron/eslint-plugin-annotation/blob/master/documents/${name}.md`,
 )

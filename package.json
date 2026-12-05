@@ -1,59 +1,67 @@
 {
   "name": "eslint-plugin-annotation",
-  "version": "1.1.6",
+  "version": "2.0.0",
   "description": "Lint rules to validate and auto-correct annotation-based policies",
   "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "prepublishOnly": "npm run clean && npm run build",
     "build": "tsc -p tsconfig.build.json",
     "clean": "rm -rf dist",
-    "format": "prettier --write src/**/*.ts",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "lint": "eslint src tests",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
     "test": "jest",
     "test:watch": "jest --watch",
     "prepare": "husky install"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ronparkdev/eslint-plugin-annotation.git"
+    "url": "git+https://github.com/buddyron/eslint-plugin-annotation.git"
   },
   "keywords": [
     "eslint",
     "eslintplugin",
     "eslint-plugin",
-    "import",
-    "relative",
-    "modules",
+    "annotation",
+    "sort",
+    "sort-keys",
+    "unique",
     "autofix"
   ],
   "author": "Sang Min Park (ronparkdev)",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/ronparkdev/eslint-plugin-annotation/issues",
+    "url": "https://github.com/buddyron/eslint-plugin-annotation/issues",
     "email": "ronpark.dev@gmail.com"
   },
-  "homepage": "https://github.com/ronparkdev/eslint-plugin-annotation#readme",
-  "devDependencies": {
-    "@types/eslint": "^8.21.3",
-    "@typescript-eslint/eslint-plugin": "^5.57.0",
-    "@typescript-eslint/parser": "^5.57.0",
-    "eslint": "^8.37.0",
-    "eslint-config-google": "^0.14.0",
-    "eslint-config-prettier": "^8.8.0",
-    "eslint-plugin-import": "^2.27.5",
-    "eslint-plugin-prettier": "^4.2.1",
-    "husky": "^8.0.3",
-    "jest": "^28.1.3",
-    "lint-staged": "^13.2.0",
-    "prettier": "2.8.7",
-    "ts-jest": "^28.0.8",
-    "typescript": "^5.0.2"
-  },
-  "engines": {
-    "node": "^12.22.0 || ^14.17.0 || >=16.0.0"
+  "homepage": "https://github.com/buddyron/eslint-plugin-annotation#readme",
+  "peerDependencies": {
+    "eslint": "^8.57.0 || ^9.0.0 || ^10.0.0"
   },
   "dependencies": {
-    "@typescript-eslint/utils": "^5.57.0",
+    "@typescript-eslint/utils": "^8.74.0",
     "date-fns": "^3.6.0"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22.0.0",
+    "@typescript-eslint/parser": "^8.74.0",
+    "@typescript-eslint/rule-tester": "^8.74.0",
+    "eslint": "^10.16.0",
+    "eslint-plugin-import-x": "^4.19.0",
+    "husky": "^8.0.3",
+    "jest": "^30.5.2",
+    "lint-staged": "^13.2.0",
+    "prettier": "^3.10.2",
+    "ts-jest": "^29.4.15",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": "^18.18.0 || ^20.9.0 || >=21.1.0"
   },
   "lint-staged": {
     "*.ts": "prettier --write"
