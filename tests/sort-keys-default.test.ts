@@ -1,22 +1,7 @@
-import path from 'path'
-
-import { AST_NODE_TYPES, ESLintUtils } from '@typescript-eslint/utils'
-
-const { RuleTester } = ESLintUtils
+import { AST_NODE_TYPES } from '@typescript-eslint/utils'
 
 import rule, { HAS_UNSORTED_KEYS_MESSAGE_ID } from '../src/rules/sort-keys'
-
-const getFilename = (filePath: string): string => path.resolve('./tests', filePath)
-
-const ruleTester = new RuleTester({
-  parser: '@typescript-eslint/parser',
-  plugins: ['@typescript-eslint'],
-  parserOptions: {
-    ecmaVersion: 2015,
-    project: getFilename('tsconfig.json'),
-    sourceType: 'module',
-  },
-})
+import { getFilename, ruleTester } from './ruleTester'
 
 ruleTester.run('sort-keys', rule, {
   valid: [
