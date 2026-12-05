@@ -7,7 +7,9 @@ Sort array values or union members if has `@sort` annotation
 * `:ignore-case` : Ignore upper and lower case
 * `(by=key)` : Sort an array of objects by the value of `key`; a dotted path such as `(by=user.name)` reads a nested value. Objects without it stay last.
 
-Literals sort by value (`false`, `true`, numbers, then strings), then identifiers, then member expressions, then the rest by text.
+Literals sort by value: `null`, `false`, `true`, numbers (negative ones too), bigints, then strings. After them come identifiers, then member expressions, then anything else; each kind orders by its text.
+
+A union is sorted when the annotation sits above it where it starts a line, or above the type alias, property, variable or parameter whose whole type it is; a parameter counts only on a line of its own. So `@sort` above a function sorts none of its parameters, and above `items: string[] | null = ['b', 'a']` it sorts both the array and the union.
 
 ```javascript
 // @sort(by=id)

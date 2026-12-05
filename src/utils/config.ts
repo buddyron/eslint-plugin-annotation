@@ -67,6 +67,7 @@ const getConfig = (
  */
 const parseAnnotation = (rest: string): AnnotationConfig => {
   let value: string | null = null
+  // A space may come before the value and before the options: `@format-date (yyyy)`, `@sort-keys :reversed`
   let optionsText = rest.replace(/^\s+(?=\()/, '')
   if (optionsText.startsWith('(')) {
     const endOffset = optionsText.indexOf(')')
@@ -75,6 +76,7 @@ const parseAnnotation = (rest: string): AnnotationConfig => {
       optionsText = optionsText.slice(endOffset + 1)
     }
   }
+  optionsText = optionsText.replace(/^\s+(?=:)/, '')
 
   const options = (/^\S*/.exec(optionsText)?.[0] ?? '').split(':').filter(Boolean)
   return {

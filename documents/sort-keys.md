@@ -12,7 +12,8 @@ Sort the keys of an object, interface, type, enum or class if has `@sort-keys` a
 ## What stays in place
 * In an object, a spread (`...rest`) stays, and keys sort on each side of it without crossing it: the spread may override the keys before it.
 * In an interface or type, an index, call or construct signature stays; properties and methods sort around it.
-* In a class, methods and fields without an initializer sort; a constructor, a static block and a field with an initializer stay where they are, so initializers run in the same order.
+* In a class, methods and fields without an initializer sort. A constructor, a static block, a field with an initializer, a computed key, and a member with a decorator on it or on its parameters stay where they are, so initializers, decorators and key expressions run in the same order.
+* Keys order as quoted and number keys (`['d']` too), names, private names (`#name`), `[NAME]`, then `[obj.NAME]`; other computed keys of an object keep their order after them.
 
 ```typescript
 // @sort-keys

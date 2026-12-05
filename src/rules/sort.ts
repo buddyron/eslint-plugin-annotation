@@ -1,4 +1,4 @@
-import { AST_NODE_TYPES, TSESTree } from '@typescript-eslint/utils'
+import { AST_NODE_TYPES, TSESLint, TSESTree } from '@typescript-eslint/utils'
 
 import { ComparerUtils } from '../utils/comparer'
 import { AnnotationConfig, ConfigUtils } from '../utils/config'
@@ -17,21 +17,42 @@ const getSortBy = ({ value }: AnnotationConfig) => {
   return match ? match[1].split('.') : undefined
 }
 
-// The node an annotation sits above for a union: the union itself, or the type alias or
-// property whose whole type it is (`type A = 'b' | 'a'`, `status: 'b' | 'a'`).
-const getUnionOwner = (node: TSESTree.TSUnionType): TSESTree.Node | null => {
+const startsLine = (node: TSESTree.Node, sourceCode: Readonly<TSESLint.SourceCode>) => {
+  const before = sourceCode.getTokenBefore(node)
+  return !before || before.loc.end.line < node.loc.start.line
+}
+
+const TYPED_MEMBERS = new Set([
+  AST_NODE_TYPES.TSPropertySignature,
+  AST_NODE_TYPES.TSIndexSignature,
+  AST_NODE_TYPES.PropertyDefinition,
+  AST_NODE_TYPES.TSAbstractPropertyDefinition,
+  AST_NODE_TYPES.AccessorProperty,
+  AST_NODE_TYPES.TSAbstractAccessorProperty,
+])
+
+// The declaration a union is the whole type of: a type alias, a member, a variable or a parameter.
+// A parameter is its own declaration only on a line of its own, else an annotation above it is the function's.
+const getUnionOwner = (node: TSESTree.TSUnionType, sourceCode: Readonly<TSESLint.SourceCode>): TSESTree.Node | null => {
   const { parent } = node
   if (parent.type === AST_NODE_TYPES.TSTypeAliasDeclaration) {
     return parent
   }
-  if (
-    parent.type === AST_NODE_TYPES.TSTypeAnnotation &&
-    (parent.parent.type === AST_NODE_TYPES.TSPropertySignature ||
-      parent.parent.type === AST_NODE_TYPES.PropertyDefinition)
-  ) {
-    return parent.parent
+  if (parent.type !== AST_NODE_TYPES.TSTypeAnnotation) {
+    return null
   }
-  return null
+  const holder = parent.parent
+  if (TYPED_MEMBERS.has(holder.type)) {
+    return holder
+  }
+  if (holder.type !== AST_NODE_TYPES.Identifier) {
+    return null
+  }
+  if (holder.parent.type === AST_NODE_TYPES.VariableDeclarator) {
+    return holder.parent.parent
+  }
+  const parameter = holder.parent.type === AST_NODE_TYPES.TSParameterProperty ? holder.parent : holder
+  return startsLine(parameter, sourceCode) ? parameter : null
 }
 
 export default createRule<Options, MessageIds>({
@@ -70,8 +91,9 @@ export default createRule<Options, MessageIds>({
         )
       },
       TSUnionType(node): void {
-        const owner = getUnionOwner(node)
-        const config = getConfigAbove(node) ?? (owner && getConfigAbove(owner))
+        // The annotation sits above the union where it starts a line, or above the declaration it is the type of
+        const owner = getUnionOwner(node, sourceCode)
+        const config = (startsLine(node, sourceCode) ? getConfigAbove(node) : null) ?? (owner && getConfigAbove(owner))
         if (!config) {
           return
         }

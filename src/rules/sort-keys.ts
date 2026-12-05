@@ -47,7 +47,8 @@ const isKeyedSignature = (
   element.type === AST_NODE_TYPES.TSPropertySignature || element.type === AST_NODE_TYPES.TSMethodSignature
 
 // Methods, and fields without an initializer, can move: nothing runs when they are defined.
-// A constructor, a static block and a field with an initializer stay in place, so initializers keep their order.
+// A constructor, a static block, a field with an initializer, a computed key, and a member with a decorator on it
+// or on its parameters stay in place, so initializers, decorators and key expressions run in the same order.
 const isMovableClassMember = (
   member: TSESTree.ClassElement,
 ): member is
@@ -55,6 +56,18 @@ const isMovableClassMember = (
   | TSESTree.PropertyDefinition
   | TSESTree.TSAbstractMethodDefinition
   | TSESTree.TSAbstractPropertyDefinition => {
+  if (member.type === AST_NODE_TYPES.StaticBlock || member.type === AST_NODE_TYPES.TSIndexSignature) {
+    return false
+  }
+  if (member.decorators.length > 0 || member.computed) {
+    return false
+  }
+  if (
+    (member.type === AST_NODE_TYPES.MethodDefinition || member.type === AST_NODE_TYPES.TSAbstractMethodDefinition) &&
+    member.value.params.some((parameter) => parameter.decorators.length > 0)
+  ) {
+    return false
+  }
   switch (member.type) {
     case AST_NODE_TYPES.MethodDefinition:
       return member.kind !== 'constructor'

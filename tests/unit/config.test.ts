@@ -23,6 +23,9 @@ describe('ConfigUtils.parseAnnotation', () => {
     [':reversed keep this list sorted', { isReversed: true }],
     [':reversed note:natural', { isReversed: true }],
     [' natural', {}],
+    // A space may come before the options
+    [' :reversed', { isReversed: true }],
+    ['(by=id) :natural note', { value: 'by=id', isNatural: true }],
     // Only whole option names count
     [':reversedx', {}],
     [':deeper', {}],

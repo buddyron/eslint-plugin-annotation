@@ -1,5 +1,7 @@
 import { TSESLint, TSESTree } from '@typescript-eslint/utils'
 
+import { getParenthesizedRange } from './tokens'
+
 const START = 0
 const END = 1
 
@@ -62,7 +64,7 @@ const sortElements = <Element, Sortable extends Element>(
 
 /**
  * Reports `node` when `elements` are out of order, with a fix that reorders them
- * and keeps the text between them (commas, comments, line breaks) in place.
+ * and keeps the text between them (commas, comments, line breaks) in place. An element moves with its parentheses.
  * An array with a hole (`[a, , b]`) is left alone: a hole has no text to move.
  */
 const reportIfUnsorted = <MessageId extends string, Element extends TSESTree.Node, Sortable extends Element>(
@@ -82,7 +84,8 @@ const reportIfUnsorted = <MessageId extends string, Element extends TSESTree.Nod
     return
   }
 
-  const diffRanges = current.map((from, index) => ({ from: from.range, to: sorted[index].range }))
+  const rangeOf = (element: Element) => getParenthesizedRange(context.sourceCode, element)
+  const diffRanges = current.map((from, index) => ({ from: rangeOf(from), to: rangeOf(sorted[index]) }))
   const fixedText = getFixedText(context.sourceCode, node.range, diffRanges)
 
   context.report({

@@ -2,6 +2,7 @@ import { AST_NODE_TYPES, AST_TOKEN_TYPES, TSESLint, TSESTree } from '@typescript
 
 import { ConfigUtils } from '../utils/config'
 import { createRule } from '../utils/createRule'
+import { getParenthesizedTokens } from '../utils/tokens'
 
 type Options = []
 
@@ -21,9 +22,11 @@ const getIdentity = (element: Element, sourceCode: Readonly<TSESLint.SourceCode>
 // On a line of its own, the element goes with its whole line: its comma and a comment after it.
 // Otherwise it goes with the comma before it: `[a, b, a]` becomes `[a, b]`.
 const getRemovalRange = (element: Element, sourceCode: Readonly<TSESLint.SourceCode>): TSESTree.Range => {
-  const commaBefore = sourceCode.getTokenBefore(element)!
-  const tokenAfter = sourceCode.getTokenAfter(element)!
-  let end: TSESTree.Token | Element = tokenAfter.value === ',' ? tokenAfter : element
+  // `(b)` goes with its parentheses
+  const { first, last } = getParenthesizedTokens(sourceCode, element)
+  const commaBefore = sourceCode.getTokenBefore(first)!
+  const tokenAfter = sourceCode.getTokenAfter(last)!
+  let end: TSESTree.Token = tokenAfter.value === ',' ? tokenAfter : last
 
   // A comment that follows on the same line belongs to the element
   let next = sourceCode.getTokenAfter(end, { includeComments: true })
@@ -37,14 +40,14 @@ const getRemovalRange = (element: Element, sourceCode: Readonly<TSESLint.SourceC
   }
 
   const isOnOwnLine =
-    commaBefore.loc.end.line < element.loc.start.line && (!next || next.loc.start.line > end.loc.end.line)
+    commaBefore.loc.end.line < first.loc.start.line && (!next || next.loc.start.line > end.loc.end.line)
   if (isOnOwnLine) {
     return [
-      sourceCode.getIndexFromLoc({ line: element.loc.start.line, column: 0 }),
+      sourceCode.getIndexFromLoc({ line: first.loc.start.line, column: 0 }),
       sourceCode.getIndexFromLoc({ line: end.loc.end.line + 1, column: 0 }),
     ]
   }
-  return [commaBefore.range[0], element.range[1]]
+  return [commaBefore.range[0], last.range[1]]
 }
 
 export default createRule<Options, MessageIds>({

@@ -17,6 +17,19 @@ ruleTester.run('unique - keeps the layout', rule, {
   ],
   invalid: [
     {
+      // A duplicate goes with its parentheses
+      code: '// @unique\nconst a = [b, (b), 1, ((1))]',
+      output: '// @unique\nconst a = [b, 1]',
+      errors,
+      filename,
+    },
+    {
+      code: lines('// @unique', 'const a = [', '  b,', '  (b), // again', '  c,', ']'),
+      output: lines('// @unique', 'const a = [', '  b,', '  c,', ']'),
+      errors,
+      filename,
+    },
+    {
       code: '// @unique\nconst a = [1, 2, 1, 3, 2]',
       output: '// @unique\nconst a = [1, 2, 3]',
       errors,

@@ -13,6 +13,13 @@ ruleTester.run('sort-keys - classes', rule, {
     { code: lines('// @sort-keys', 'class A {', '  b = 1', '  a = this.b', '}'), filename },
     { code: lines('// @sort-keys', 'class A {', '  constructor() {}', '  a() {}', '  b() {}', '}'), filename },
     { code: lines('// @sort-keys', 'class A {}'), filename },
+    // Decorators and computed keys run when the class is defined, so their members keep their order
+    {
+      code: lines('// @sort-keys', 'class A {', '  @Column() name: string', '  @Column() email: string', '}'),
+      filename,
+    },
+    { code: lines('// @sort-keys', 'class A {', "  [log('2')]() {}", "  [log('1')]() {}", '}'), filename },
+    { code: lines('// @sort-keys', 'class A {', '  b(@Inject() x) {}', '  a(@Inject() y) {}', '}'), filename },
     // A nested class is not under the annotation
     {
       code: lines('// @sort-keys', 'class A {', '  a() {', '    return class { d() {} c() {} }', '  }', '}'),
@@ -20,6 +27,31 @@ ruleTester.run('sort-keys - classes', rule, {
     },
   ],
   invalid: [
+    {
+      // Members sort around a decorated member and a computed key, which stay in their slots
+      code: lines(
+        '// @sort-keys',
+        'class A {',
+        '  #b() {}',
+        '  @On() d() {}',
+        '  [foo()]() {}',
+        '  c() {}',
+        '  #a() {}',
+        '}',
+      ),
+      output: lines(
+        '// @sort-keys',
+        'class A {',
+        '  c() {}',
+        '  @On() d() {}',
+        '  [foo()]() {}',
+        '  #a() {}',
+        '  #b() {}',
+        '}',
+      ),
+      errors,
+      filename,
+    },
     {
       code: lines('// @sort-keys', 'class A {', '  b() {}', '  a() {}', '}'),
       output: lines('// @sort-keys', 'class A {', '  a() {}', '  b() {}', '}'),

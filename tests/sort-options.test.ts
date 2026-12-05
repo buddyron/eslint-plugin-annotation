@@ -19,6 +19,26 @@ ruleTester.run('sort - natural, ignore-case and by', rule, {
   ],
   invalid: [
     {
+      // Negative numbers are numbers, and an element moves with its parentheses
+      code: '// @sort\nconst a = [2, -1, 1, -10, (c, d), -2n, 1n]',
+      output: '// @sort\nconst a = [-10, -1, 1, 2, -2n, 1n, (c, d)]',
+      errors,
+      filename,
+    },
+    {
+      // Kinds other than literals, identifiers and member expressions order by their text
+      code: '// @sort\nconst a = [f(), { x: 1 }, [1], b.c, b]',
+      output: '// @sort\nconst a = [b, b.c, [1], f(), { x: 1 }]',
+      errors,
+      filename,
+    },
+    {
+      code: '// @sort :reversed\nconst a = [1, 2]',
+      output: '// @sort :reversed\nconst a = [2, 1]',
+      errors,
+      filename,
+    },
+    {
       code: "// @sort:natural\nconst a = ['item10', 'item2', 'item1']",
       output: "// @sort:natural\nconst a = ['item1', 'item2', 'item10']",
       errors,

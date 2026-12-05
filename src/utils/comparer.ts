@@ -57,43 +57,52 @@ const reverseIf = <T>(isReversed: boolean, comparer: Comparer<T>): Comparer<T> =
 
 type KeyedNode = { key: TSESTree.Node; computed: boolean }
 
-const compareKeys = (l: KeyedNode, r: KeyedNode, options: SortOptions) => {
-  if (l.key.type === AST_NODE_TYPES.Literal && r.key.type === AST_NODE_TYPES.Literal) {
-    const lKey = l.key.value ?? ''
-    const rKey = r.key.value ?? ''
-    if (typeof lKey === 'string' && typeof rKey === 'string') {
-      return compareStrings(lKey, rKey, options)
-    }
-    return lKey === rKey ? 0 : lKey < rKey ? -1 : 1
-  } else if (
-    (l.key.type === AST_NODE_TYPES.Identifier && r.key.type === AST_NODE_TYPES.Identifier) ||
-    (l.key.type === AST_NODE_TYPES.PrivateIdentifier && r.key.type === AST_NODE_TYPES.PrivateIdentifier)
-  ) {
-    // Computed key should place at right side (ex: { [KEY]: value })
-    if (l.computed !== r.computed) {
-      return l.computed ? 1 : -1
-    }
-    return compareStrings(l.key.name, r.key.name, options)
-  } else if (
-    l.key.type === AST_NODE_TYPES.MemberExpression &&
-    r.key.type === AST_NODE_TYPES.MemberExpression &&
-    l.key.object.type === AST_NODE_TYPES.Identifier &&
-    r.key.object.type === AST_NODE_TYPES.Identifier &&
-    (l.key.property.type === AST_NODE_TYPES.Identifier || l.key.property.type === AST_NODE_TYPES.PrivateIdentifier) &&
-    (r.key.property.type === AST_NODE_TYPES.Identifier || r.key.property.type === AST_NODE_TYPES.PrivateIdentifier)
-  ) {
-    // Computed key should place at right side (ex: { [obj.KEY]: value })
-    if (l.computed !== r.computed) {
-      return l.computed ? 1 : -1
-    }
-    return (
-      compareStrings(l.key.object.name, r.key.object.name, options) ||
-      compareStrings(l.key.property.name, r.key.property.name, options)
-    )
-  } else {
-    // Other types should sort as [Literal, Identifier, MemberExpression, others]; private names come last
-    return getAstNodeTypeOrder(l.key.type) - getAstNodeTypeOrder(r.key.type)
+// `[obj.KEY]`: a member of a name, by a name
+const getMemberKeyNames = (key: TSESTree.Node) =>
+  key.type === AST_NODE_TYPES.MemberExpression &&
+  !key.computed &&
+  key.object.type === AST_NODE_TYPES.Identifier &&
+  (key.property.type === AST_NODE_TYPES.Identifier || key.property.type === AST_NODE_TYPES.PrivateIdentifier)
+    ? [key.object.name, key.property.name]
+    : null
+
+// Keys order by kind, then within a kind by value or name: quoted and number keys, names, private names,
+// then computed keys: `[KEY]`, then `[obj.KEY]`. Any other computed key ties with the rest of its kind.
+const KEY_KINDS = ['literal', 'name', 'private', 'computed name', 'computed member', 'other'] as const
+
+const getKeyKind = ({ key, computed }: KeyedNode): (typeof KEY_KINDS)[number] => {
+  switch (key.type) {
+    case AST_NODE_TYPES.Literal:
+      return 'literal'
+    case AST_NODE_TYPES.Identifier:
+      return computed ? 'computed name' : 'name'
+    case AST_NODE_TYPES.PrivateIdentifier:
+      return 'private'
+    default:
+      return getMemberKeyNames(key) ? 'computed member' : 'other'
   }
+}
+
+const compareKeys = (l: KeyedNode, r: KeyedNode, options: SortOptions) => {
+  const kindOrder = KEY_KINDS.indexOf(getKeyKind(l)) - KEY_KINDS.indexOf(getKeyKind(r))
+  if (kindOrder !== 0) {
+    return kindOrder
+  }
+  if (l.key.type === AST_NODE_TYPES.Literal && r.key.type === AST_NODE_TYPES.Literal) {
+    return compareLiterals(l.key.value, r.key.value, options)
+  }
+  if (
+    (l.key.type === AST_NODE_TYPES.Identifier || l.key.type === AST_NODE_TYPES.PrivateIdentifier) &&
+    (r.key.type === AST_NODE_TYPES.Identifier || r.key.type === AST_NODE_TYPES.PrivateIdentifier)
+  ) {
+    return compareStrings(l.key.name, r.key.name, options)
+  }
+  const lNames = getMemberKeyNames(l.key)
+  const rNames = getMemberKeyNames(r.key)
+  if (lNames && rNames) {
+    return compareStrings(lNames[0], rNames[0], options) || compareStrings(lNames[1], rNames[1], options)
+  }
+  return 0
 }
 
 const compareLiterals = (l: LiteralType, r: LiteralType, options: SortOptions): number => {
@@ -130,18 +139,40 @@ const makeClassMemberComparer = (options: SortOptions) =>
     | TSESTree.TSAbstractPropertyDefinition
   >(options.isReversed, (l, r) => compareKeys(l, r, options))
 
-// Compares two values the way `@sort` orders them: literals by value, nodes of one kind by their text,
-// and otherwise by kind (literals, then identifiers, then member expressions, then the rest), then by text.
+// A literal's value; `-1` is a unary expression in the tree, and its value is a number too.
+const getLiteralValue = (node: TSESTree.Node): { value: LiteralType } | null => {
+  if (node.type === AST_NODE_TYPES.Literal) {
+    return { value: node.value }
+  }
+  if (
+    node.type === AST_NODE_TYPES.UnaryExpression &&
+    node.operator === '-' &&
+    node.argument.type === AST_NODE_TYPES.Literal
+  ) {
+    const { value } = node.argument
+    if (typeof value === 'number') {
+      return { value: -value }
+    }
+    if (typeof value === 'bigint') {
+      return { value: -value }
+    }
+  }
+  return null
+}
+
+// Compares two values the way `@sort` orders them: literals by value, then identifiers, then member
+// expressions, then the rest, and within each of those kinds by text.
 const makeValueComparer = (options: SortOptions, sourceCode: Readonly<TSESLint.SourceCode>) => {
   const fullText = sourceCode.getText()
+  const kindOf = (node: TSESTree.Node) =>
+    getAstNodeTypeOrder(getLiteralValue(node) ? AST_NODE_TYPES.Literal : node.type)
   return (l: TSESTree.Node, r: TSESTree.Node) => {
-    if (l.type === AST_NODE_TYPES.Literal && r.type === AST_NODE_TYPES.Literal) {
-      return compareLiterals(l.value, r.value, options)
+    const lLiteral = getLiteralValue(l)
+    const rLiteral = getLiteralValue(r)
+    if (lLiteral && rLiteral) {
+      return compareLiterals(lLiteral.value, rLiteral.value, options)
     }
-    return (
-      getAstNodeTypeOrder(l.type) - getAstNodeTypeOrder(r.type) ||
-      compareStrings(fullText.slice(...l.range), fullText.slice(...r.range), options)
-    )
+    return kindOf(l) - kindOf(r) || compareStrings(fullText.slice(...l.range), fullText.slice(...r.range), options)
   }
 }
 
