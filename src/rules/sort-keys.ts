@@ -1,6 +1,6 @@
 import { AST_NODE_TYPES, TSESLint, TSESTree } from '@typescript-eslint/utils'
 
-import { ComparerUtils } from '../utils/comparer'
+import { ComparerUtils, ObjectProperty } from '../utils/comparer'
 import { ConfigUtils } from '../utils/config'
 import { createRule } from '../utils/createRule'
 import { FixUtils } from '../utils/fix'
@@ -36,11 +36,43 @@ const getParentNodeConfig = (
   return null
 }
 
+// A spread stays where it is and keys do not move across it: keys before it may be overridden by it.
+const isProperty = (element: TSESTree.ObjectLiteralElement): element is ObjectProperty =>
+  element.type === AST_NODE_TYPES.Property
+
+// Index, call and construct signatures have no key and stay where they are.
+const isKeyedSignature = (
+  element: TSESTree.TypeElement,
+): element is TSESTree.TSPropertySignature | TSESTree.TSMethodSignature =>
+  element.type === AST_NODE_TYPES.TSPropertySignature || element.type === AST_NODE_TYPES.TSMethodSignature
+
+// Methods, and fields without an initializer, can move: nothing runs when they are defined.
+// A constructor, a static block and a field with an initializer stay in place, so initializers keep their order.
+const isMovableClassMember = (
+  member: TSESTree.ClassElement,
+): member is
+  | TSESTree.MethodDefinition
+  | TSESTree.PropertyDefinition
+  | TSESTree.TSAbstractMethodDefinition
+  | TSESTree.TSAbstractPropertyDefinition => {
+  switch (member.type) {
+    case AST_NODE_TYPES.MethodDefinition:
+      return member.kind !== 'constructor'
+    case AST_NODE_TYPES.TSAbstractMethodDefinition:
+    case AST_NODE_TYPES.TSAbstractPropertyDefinition:
+      return true
+    case AST_NODE_TYPES.PropertyDefinition:
+      return member.value === null
+    default:
+      return false
+  }
+}
+
 export default createRule<Options, MessageIds>({
   name: 'sort-keys',
   meta: {
     docs: {
-      description: 'Sort keys in object if annotated as @sort-keys',
+      description: 'Sort keys of an object, interface, type, enum or class if annotated as @sort-keys',
       recommended: true,
     },
     fixable: 'code',
@@ -67,7 +99,11 @@ export default createRule<Options, MessageIds>({
         }
 
         const comparer = ComparerUtils.makeObjectPropertyComparer(config)
-        FixUtils.reportIfUnsorted(context, HAS_UNSORTED_KEYS_MESSAGE_ID, node, node.properties, comparer)
+        FixUtils.reportIfUnsorted(context, HAS_UNSORTED_KEYS_MESSAGE_ID, node, node.properties, {
+          isSortable: isProperty,
+          comparer,
+          staysSplit: true,
+        })
       },
       TSInterfaceBody(node): void {
         const config = getParentNodeConfig(
@@ -81,7 +117,11 @@ export default createRule<Options, MessageIds>({
         }
 
         const comparer = ComparerUtils.makeInterfacePropertyComparer(config)
-        FixUtils.reportIfUnsorted(context, HAS_UNSORTED_KEYS_MESSAGE_ID, node, node.body, comparer)
+        FixUtils.reportIfUnsorted(context, HAS_UNSORTED_KEYS_MESSAGE_ID, node, node.body, {
+          isSortable: isKeyedSignature,
+          comparer,
+          staysSplit: false,
+        })
       },
       TSTypeLiteral(node): void {
         const config = getParentNodeConfig(
@@ -95,7 +135,11 @@ export default createRule<Options, MessageIds>({
         }
 
         const comparer = ComparerUtils.makeInterfacePropertyComparer(config)
-        FixUtils.reportIfUnsorted(context, HAS_UNSORTED_KEYS_MESSAGE_ID, node, node.members, comparer)
+        FixUtils.reportIfUnsorted(context, HAS_UNSORTED_KEYS_MESSAGE_ID, node, node.members, {
+          isSortable: isKeyedSignature,
+          comparer,
+          staysSplit: false,
+        })
       },
       TSEnumDeclaration(node): void {
         const config = ConfigUtils.getConfig(sourceCode, '@sort-keys', node.loc.start.line - 1)
@@ -104,7 +148,31 @@ export default createRule<Options, MessageIds>({
         }
 
         const comparer = ComparerUtils.makeEnumMemberComparer(config)
-        FixUtils.reportIfUnsorted(context, HAS_UNSORTED_KEYS_MESSAGE_ID, node, node.body.members, comparer)
+        FixUtils.reportIfUnsorted(
+          context,
+          HAS_UNSORTED_KEYS_MESSAGE_ID,
+          node,
+          node.body.members,
+          FixUtils.sortAll(comparer),
+        )
+      },
+      ClassBody(node): void {
+        const classNode = node.parent
+        const config =
+          ConfigUtils.getConfig(sourceCode, '@sort-keys', classNode.loc.start.line - 1) ??
+          (classNode.parent.type === AST_NODE_TYPES.VariableDeclarator
+            ? ConfigUtils.getConfig(sourceCode, '@sort-keys', classNode.parent.parent.loc.start.line - 1)
+            : null)
+        if (!config) {
+          return
+        }
+
+        const comparer = ComparerUtils.makeClassMemberComparer(config)
+        FixUtils.reportIfUnsorted(context, HAS_UNSORTED_KEYS_MESSAGE_ID, node, node.body, {
+          isSortable: isMovableClassMember,
+          comparer,
+          staysSplit: false,
+        })
       },
     }
   },

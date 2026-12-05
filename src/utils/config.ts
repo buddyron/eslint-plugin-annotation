@@ -3,6 +3,8 @@ import { AST_TOKEN_TYPES, TSESLint, TSESTree } from '@typescript-eslint/utils'
 export interface AnnotationConfig {
   value: string | null
   isReversed: boolean
+  isNatural: boolean
+  isIgnoreCase: boolean
   deepLevel: number
 }
 
@@ -49,13 +51,7 @@ const getConfig = (
   for (const line of comment.value.split('\n')) {
     const match = annotationPattern.exec(line)
     if (match) {
-      const annotation = line.slice(match.index).trim()
-      const options = annotation.split(':')
-      return {
-        value: extractValue(annotation),
-        isReversed: options.includes('reversed'),
-        deepLevel: extractDeepLevel(options),
-      }
+      return parseAnnotation(line.slice(match.index + match[0].length))
     }
   }
 
@@ -63,42 +59,47 @@ const getConfig = (
 }
 
 /**
- * Extracts the value in parentheses, such as `yyyy-MM-dd` in `@format-date(yyyy-MM-dd)`.
- * @param annotation The annotation text, from its name on.
- * @return The value, or null when there is none.
+ * Reads what follows an annotation's name: a value in parentheses, such as `yyyy-MM-dd` in
+ * `@format-date(yyyy-MM-dd)`, then options joined by `:`, such as `:reversed:deep(2)`.
+ * The options end at the first space, so a note can follow them.
+ * @param rest The text after the annotation's name.
+ * @return The value and options.
  */
-const extractValue = (annotation: string) => {
-  const startOffset = annotation.indexOf('(')
-  const endOffset = annotation.indexOf(')', startOffset)
-
-  if (startOffset === -1 || endOffset === -1) {
-    return null
+const parseAnnotation = (rest: string): AnnotationConfig => {
+  let value: string | null = null
+  let optionsText = rest.replace(/^\s+(?=\()/, '')
+  if (optionsText.startsWith('(')) {
+    const endOffset = optionsText.indexOf(')')
+    if (endOffset !== -1) {
+      value = optionsText.slice(1, endOffset)
+      optionsText = optionsText.slice(endOffset + 1)
+    }
   }
 
-  return annotation.slice(startOffset + 1, endOffset)
+  const options = (/^\S*/.exec(optionsText)?.[0] ?? '').split(':').filter(Boolean)
+  return {
+    value,
+    isReversed: options.includes('reversed'),
+    isNatural: options.includes('natural'),
+    isIgnoreCase: options.includes('ignore-case'),
+    deepLevel: extractDeepLevel(options),
+  }
 }
 
 /**
  * Extracts the deep level: `deep(N)` is N levels, a bare `deep` every level.
- * @param options The annotation split on `:`.
+ * @param options The annotation's options.
  * @return The deep level, 1 when `deep` is not given.
  */
 const extractDeepLevel = (options: string[]) => {
-  const matchedExecResult = options.map((option) => /deep(\((\d+)\))?/.exec(option)).find((execResult) => !!execResult)
-
-  if (!matchedExecResult) {
+  const deep = options.map((option) => /^deep(?:\((\d+)\))?$/.exec(option)).find((execResult) => !!execResult)
+  if (!deep) {
     return 1
   }
-
-  const level = parseInt(matchedExecResult[2], 10)
-
-  if (isNaN(level)) {
-    return Number.MAX_SAFE_INTEGER
-  }
-
-  return level
+  return deep[1] === undefined ? Number.MAX_SAFE_INTEGER : parseInt(deep[1], 10)
 }
 
 export const ConfigUtils = {
   getConfig,
+  parseAnnotation,
 }

@@ -28,24 +28,56 @@ const getFixedText = (
   ].join('')
 }
 
+export interface SortSpec<Element, Sortable extends Element> {
+  // Elements this returns false for stay where they are.
+  isSortable: (element: Element) => element is Sortable
+  comparer: (l: Sortable, r: Sortable) => number
+  // True: an element that stays splits the list, and no element moves across it, as a spread in an
+  // object literal (keys before it may be overridden by it). False: the others are sorted around it.
+  staysSplit: boolean
+}
+
+const sortElements = <Element, Sortable extends Element>(
+  elements: readonly Element[],
+  { isSortable, comparer, staysSplit }: SortSpec<Element, Sortable>,
+) => {
+  if (!staysSplit) {
+    const sortedSortables = elements.filter(isSortable).sort(comparer)
+    let next = 0
+    return elements.map((element) => (isSortable(element) ? sortedSortables[next++] : element))
+  }
+
+  const sorted: Element[] = []
+  let run: Sortable[] = []
+  for (const element of elements) {
+    if (isSortable(element)) {
+      run.push(element)
+    } else {
+      sorted.push(...run.sort(comparer), element)
+      run = []
+    }
+  }
+  return [...sorted, ...run.sort(comparer)]
+}
+
 /**
- * Reports `node` when `elements` are out of `comparer` order, with a fix that reorders them
+ * Reports `node` when `elements` are out of order, with a fix that reorders them
  * and keeps the text between them (commas, comments, line breaks) in place.
  * An array with a hole (`[a, , b]`) is left alone: a hole has no text to move.
  */
-const reportIfUnsorted = <MessageId extends string, Element extends TSESTree.Node>(
+const reportIfUnsorted = <MessageId extends string, Element extends TSESTree.Node, Sortable extends Element>(
   context: Readonly<TSESLint.RuleContext<MessageId, []>>,
   messageId: MessageId,
   node: TSESTree.Node,
   elements: readonly (Element | null)[],
-  comparer: (l: Element, r: Element) => number,
+  spec: SortSpec<Element, Sortable>,
 ) => {
-  if (elements.some((element) => element === null)) {
+  if (elements.length === 0 || elements.some((element) => element === null)) {
     return
   }
 
   const current = elements as readonly Element[]
-  const sorted = [...current].sort(comparer)
+  const sorted = sortElements(current, spec)
   if (sorted.every((element, index) => element === current[index])) {
     return
   }
@@ -60,6 +92,14 @@ const reportIfUnsorted = <MessageId extends string, Element extends TSESTree.Nod
   })
 }
 
+// A spec that sorts every element.
+const sortAll = <Element>(comparer: (l: Element, r: Element) => number): SortSpec<Element, Element> => ({
+  isSortable: (element): element is Element => true,
+  comparer,
+  staysSplit: false,
+})
+
 export const FixUtils = {
+  sortAll,
   reportIfUnsorted,
 }
