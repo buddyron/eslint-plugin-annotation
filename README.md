@@ -20,10 +20,19 @@ npm i eslint-plugin-annotation --save-dev
 ```
 
 # Usage
-ESLint 9 and 10 (flat config, `eslint.config.mjs`):
+ESLint 9 and 10 (flat config, `eslint.config.mjs`), with every rule on:
 ```javascript
 import annotation from 'eslint-plugin-annotation'
+import tsParser from '@typescript-eslint/parser'
 
+export default [
+  { files: ['**/*.ts', '**/*.tsx'], languageOptions: { parser: tsParser } },
+  annotation.configs.recommended,
+]
+```
+
+Or pick the rules yourself:
+```javascript
 export default [
   {
     plugins: { annotation },
@@ -40,24 +49,21 @@ export default [
 ESLint 8.57 (`.eslintrc`):
 ```javascript
 {
-  "plugins": [..., "annotation"],
-  "rules": {
-    "annotation/format-date": "error",
-    "annotation/sort-keys": "error",
-    "annotation/sort": "error",
-    "annotation/unique": "error"
-  }
+  "parser": "@typescript-eslint/parser",
+  "extends": ["plugin:annotation/recommended-legacy"]
 }
 ```
 
-The rules read TypeScript syntax (interfaces, enums, type literals), so lint `.ts` files with `@typescript-eslint/parser`.
+The rules read TypeScript syntax (interfaces, enums, unions, type literals), so lint `.ts` files with `@typescript-eslint/parser`.
+
+An annotation applies to what starts on the next line. Options follow its name, joined by `:` (`// @sort:natural:reversed`), and end at the first space, so a note can follow them.
 
 # Supported Rules
 | Rule | Description | Autofix |
 |---|---|---|
 | [`format-date`](https://github.com/buddyron/eslint-plugin-annotation/blob/master/documents/format-date.md) | Ensure dates in strings match the specified `@format-date` annotation | ❌ |
-| [`sort-keys`](https://github.com/buddyron/eslint-plugin-annotation/blob/master/documents/sort-keys.md) | Sort interface properties or object keys if has `@sort-keys` annotation | ✔️ |
-| [`sort`](https://github.com/buddyron/eslint-plugin-annotation/blob/master/documents/sort.md) | Sort array values if has `@sort` annotation | ✔️ |
+| [`sort-keys`](https://github.com/buddyron/eslint-plugin-annotation/blob/master/documents/sort-keys.md) | Sort the keys of an object, interface, type, enum or class under a `@sort-keys` annotation | ✔️ |
+| [`sort`](https://github.com/buddyron/eslint-plugin-annotation/blob/master/documents/sort.md) | Sort array values or union members under a `@sort` annotation | ✔️ |
 | [`unique`](https://github.com/buddyron/eslint-plugin-annotation/blob/master/documents/unique.md) | Ensure array values are unique if annotated with `@unique` | ✔️ |
 
 # License

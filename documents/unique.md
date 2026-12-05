@@ -4,6 +4,17 @@ Ensure array values are unique if annotated with `@unique`
 ## Annotation options
 * `@unique` : Ensure all values in the array are unique
 
+The autofix removes each repeated value where it is and keeps the rest of the array as written: a value on a line of its own goes with that line (its comma and a comment after it), any other with the comma before it. A literal compares by value, so `'a'` and `"a"`, or `1` and `1.0`, are the same value.
+
+```javascript
+// @unique
+const ids = [
+  'a', // first
+  'b',
+  'a', // removed by the autofix, with this comment
+]
+```
+
 ### Lint Success Case
 ```javascript
 // @unique
